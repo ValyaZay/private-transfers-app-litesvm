@@ -1,5 +1,5 @@
 use anchor_lang::prelude::*;
-use anchor_litesvm::{AnchorContext, AnchorLiteSVM, AssertionHelpers, EventHelpers, TestHelpers};
+use anchor_litesvm::{AnchorContext, AnchorLiteSVM, AssertionHelpers, EventHelpers, TestHelpers, TransactionResult};
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 
@@ -45,6 +45,25 @@ fn initialize_public_pool_helper(ctx: &mut AnchorContext, authority: &Keypair) -
     pool_pda
 }
 
+fn deposit_public_pool_helper(ctx: &mut AnchorContext, depositor: &Keypair, pool_pda: &Pubkey, public_pool_vault_pda: &Pubkey, amount_to_deposit: u64,) -> TransactionResult {
+    let deposit_inx = ctx
+        .program()
+        .accounts(accounts::PublicPoolDeposit {
+            depositor: depositor.pubkey(),
+            public_pool: *pool_pda,
+            public_pool_vault: *public_pool_vault_pda,
+            system_program: anchor_lang::system_program::ID,
+        })
+        .args(args::PublicPoolDeposit {
+            amount: amount_to_deposit
+        })
+        .instruction()
+        .unwrap();
+    let result = ctx.execute_instruction(deposit_inx, &[&depositor]).unwrap();
+
+    result
+}
+
 #[test]
 fn test_initialize_public_pool() {
     let mut ctx = AnchorLiteSVM::build_with_program(
@@ -64,27 +83,20 @@ fn test_single_deposit_public_pool() {
     let mut ctx = AnchorLiteSVM::build_with_program(private_transfers_app::ID, BYTES);
     let authority = ctx.svm.create_funded_account(10_000_000_000).unwrap();
     let pool_pda = initialize_public_pool_helper(&mut ctx, &authority);
+    let public_pool_vault = get_public_pool_vault_pda(&pool_pda);
 
     let amount_to_deposit = 1_000_000_000;
     let depositor = ctx.svm.create_funded_account(amount_to_deposit * 2).unwrap();
     let depositor_balance_before = ctx.svm.get_balance(&depositor.pubkey()).unwrap();
 
     // Act
-    let deposit_inx = ctx
-        .program()
-        .accounts(accounts::PublicPoolDeposit {
-            depositor: depositor.pubkey(),
-            public_pool: pool_pda,
-            public_pool_vault: get_public_pool_vault_pda(&pool_pda),
-            system_program: anchor_lang::system_program::ID,
-        })
-        .args(args::PublicPoolDeposit {
-            amount: amount_to_deposit
-        })
-        .instruction()
-        .unwrap();
-
-    let result = ctx.execute_instruction(deposit_inx, &[&depositor]).unwrap();
+    let result = deposit_public_pool_helper(
+        &mut ctx,
+        &depositor,
+        &pool_pda,
+        &public_pool_vault,
+        amount_to_deposit
+    );
 
     // Assert
     result.assert_success();
@@ -102,7 +114,7 @@ fn test_multiple_deposit_public_pool() {
     let mut ctx = AnchorLiteSVM::build_with_program(private_transfers_app::ID, BYTES);
     let authority = ctx.svm.create_funded_account(10_000_000_000).unwrap();
     let pool_pda = initialize_public_pool_helper(&mut ctx, &authority);
-
+    let public_pool_vault = get_public_pool_vault_pda(&pool_pda);
     let depositor = ctx.svm.create_funded_account(10_000_000_000).unwrap();
     let depositor_balance_before = ctx.svm.get_balance(&depositor.pubkey()).unwrap();
 
@@ -111,21 +123,14 @@ fn test_multiple_deposit_public_pool() {
     let mut total_fee: u64 = 0;
     for i in 0..3 {
         let amount_to_deposit:u64 = (50_000_000 + i * 10_000_000).try_into().unwrap(); //0.05 + i * 0.01 sol
-        let deposit_inx = ctx
-        .program()
-        .accounts(accounts::PublicPoolDeposit {
-            depositor: depositor.pubkey(),
-            public_pool: pool_pda,
-            public_pool_vault: get_public_pool_vault_pda(&pool_pda),
-            system_program: anchor_lang::system_program::ID,
-        })
-        .args(args::PublicPoolDeposit {
-            amount: amount_to_deposit
-        })
-        .instruction()
-        .unwrap();
-
-        let result = ctx.execute_instruction(deposit_inx, &[&depositor]).unwrap();
+        
+        let result = deposit_public_pool_helper(
+            &mut ctx,
+            &depositor,
+            &pool_pda,
+            &public_pool_vault,
+            amount_to_deposit,
+        );
 
         // Assert
         result.assert_success();
@@ -168,7 +173,11 @@ fn test_single_deposit_public_pool_fails_when_deposit_too_small() {
         .instruction()
         .unwrap();
 
-    ctx.execute_instruction(deposit_inx, &[&depositor]).unwrap().assert_failure().assert_anchor_error("DepositTooSmall");
+    ctx
+        .execute_instruction(deposit_inx, &[&depositor])
+        .unwrap()
+        .assert_failure()
+        .assert_anchor_error("DepositTooSmall");
     
     
 }
@@ -178,28 +187,20 @@ fn test_single_deposit_public_pool_emits_event() {
     let mut ctx = AnchorLiteSVM::build_with_program(private_transfers_app::ID, BYTES);
     let authority = ctx.svm.create_funded_account(10_000_000_000).unwrap();
     let pool_pda = initialize_public_pool_helper(&mut ctx, &authority);
+    let public_pool_vault_pda = get_public_pool_vault_pda(&pool_pda);
 
     let amount_to_deposit = MIN_DEPOSIT_AMOUNT;
     let depositor = ctx.svm.create_funded_account(amount_to_deposit * 2).unwrap();
 
     // Act
-    let deposit_inx = ctx
-        .program()
-        .accounts(accounts::PublicPoolDeposit {
-            depositor: depositor.pubkey(),
-            public_pool: pool_pda,
-            public_pool_vault: get_public_pool_vault_pda(&pool_pda),
-            system_program: anchor_lang::system_program::ID,
-        })
-        .args(args::PublicPoolDeposit {
-            amount: amount_to_deposit
-        })
-        .instruction()
-        .unwrap();
+    let result = deposit_public_pool_helper(
+        &mut ctx,
+        &depositor,
+        &pool_pda,
+        &public_pool_vault_pda,
+        amount_to_deposit,
+    );
 
-    // Act
-    let result = ctx.execute_instruction(deposit_inx, &[&depositor]).unwrap();
-    
     // Assert
     result.assert_event_emitted::<DepositEvent>();
 
