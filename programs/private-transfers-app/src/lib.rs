@@ -11,7 +11,7 @@ pub use events::*;
 pub use errors::PrivateTransfersError;
 pub use constants::*;
 
-declare_id!("13MBsFPCbvq1WQjrfvU5weGoHpv5zxd9HqNKNwDKDAiw");
+declare_id!("HPLNfAMZjSUYWVd8M6AHHdDnYnWGcc2xkv8XNj3qF5Fo");
 
 #[program]
 pub mod private_transfers_app {
@@ -49,7 +49,7 @@ use super::*;
             timestamp: Clock::get()?.unix_timestamp,
         });
 
-        pool.total_deposits += 1;
+        pool.total_deposits += amount;
 
         msg!("Public deposit: {} lamports from {}", amount, ctx.accounts.depositor.key());
 

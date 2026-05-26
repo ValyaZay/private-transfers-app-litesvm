@@ -1,0 +1,93 @@
+use anchor_lang::prelude::*;
+use anchor_litesvm::{AnchorContext, AnchorLiteSVM, AssertionHelpers, TestHelpers};
+use solana_keypair::Keypair;
+use solana_signer::Signer;
+
+
+anchor_lang::declare_program!(private_transfers_app);
+use self::private_transfers_app::client::{accounts, args};
+use self::private_transfers_app::accounts::{Pool};
+
+const BYTES:&[u8] = include_bytes!("../../../target/deploy/private_transfers_app.so");
+
+fn get_pool_pda() -> Pubkey {
+    Pubkey::find_program_address(&[b"pool"], &self::private_transfers_app::ID).0
+}
+
+fn get_pool_vault_pda(pool_key: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[b"vault", pool_key.as_ref()], &self::private_transfers_app::ID).0
+}
+
+fn initialize_pool_helper(ctx: &mut AnchorContext, authority: &Keypair) -> Pubkey {
+    let pool_pda = get_pool_pda();
+
+    let initialize_inx = ctx
+        .program()
+        .accounts(accounts::Initialize {
+            authority: authority.pubkey(),
+            pool: pool_pda,
+            system_program: anchor_lang::system_program::ID,
+        })
+        .args(args::Initialize {})
+        .instruction()
+        .unwrap();
+
+    let result = ctx.execute_instruction(initialize_inx, &[authority]).unwrap();
+    result.assert_success();
+
+    ctx.svm.assert_account_exists(&pool_pda);
+
+    pool_pda
+}
+
+#[test]
+fn test_initialize_pool() {
+    let mut ctx = AnchorLiteSVM::build_with_program(
+        private_transfers_app::ID, BYTES);
+
+    let authority = ctx.svm.create_funded_account(10_000_000_000).unwrap();
+
+    let pool_pda = initialize_pool_helper(&mut ctx, &authority);
+
+    let pool: Pool = ctx.get_account(&pool_pda).unwrap();
+    assert_eq!(pool.authority, authority.pubkey());
+    assert_eq!(pool.total_deposits, 0);
+}
+
+#[test]
+fn test_deposit_pool() {
+    let mut ctx = AnchorLiteSVM::build_with_program(private_transfers_app::ID, BYTES);
+    let authority = ctx.svm.create_funded_account(10_000_000_000).unwrap();
+    let pool_pda = initialize_pool_helper(&mut ctx, &authority);
+
+    let amount_to_deposit = 1_000_000_000;
+    let depositor = ctx.svm.create_funded_account(amount_to_deposit * 2).unwrap();
+    let depositor_balance_before = ctx.svm.get_balance(&depositor.pubkey()).unwrap();
+
+    // Act
+    let deposit_inx = ctx
+        .program()
+        .accounts(accounts::Deposit {
+            depositor: depositor.pubkey(),
+            pool: pool_pda,
+            pool_vault: get_pool_vault_pda(&pool_pda),
+            system_program: anchor_lang::system_program::ID,
+        })
+        .args(args::Deposit {
+            amount: amount_to_deposit
+        })
+        .instruction()
+        .unwrap();
+
+    let result = ctx.execute_instruction(deposit_inx, &[&depositor]).unwrap();
+
+    // Assert
+    result.assert_success();
+    
+    let pool: Pool = ctx.get_account(&pool_pda).unwrap();
+    assert_eq!(pool.total_deposits, amount_to_deposit);
+
+    let depositor_balance_after = ctx.svm.get_balance(&depositor.pubkey()).unwrap();
+    let fee = result.inner().fee;
+    assert_eq!(depositor_balance_before, depositor_balance_after + amount_to_deposit + fee);
+}

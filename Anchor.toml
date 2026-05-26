@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-private_transfers_app = "13MBsFPCbvq1WQjrfvU5weGoHpv5zxd9HqNKNwDKDAiw"
+private_transfers_app = "HPLNfAMZjSUYWVd8M6AHHdDnYnWGcc2xkv8XNj3qF5Fo"
 
 [provider]
 cluster = "localnet"
