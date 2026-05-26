@@ -93,3 +93,50 @@ fn test_single_deposit_public_pool() {
     let fee = result.inner().fee;
     assert_eq!(depositor_balance_before, depositor_balance_after + amount_to_deposit + fee);
 }
+
+#[test]
+fn test_multiple_deposit_public_pool() {
+    let mut ctx = AnchorLiteSVM::build_with_program(private_transfers_app::ID, BYTES);
+    let authority = ctx.svm.create_funded_account(10_000_000_000).unwrap();
+    let pool_pda = initialize_public_pool_helper(&mut ctx, &authority);
+
+    let depositor = ctx.svm.create_funded_account(10_000_000_000).unwrap();
+    let depositor_balance_before = ctx.svm.get_balance(&depositor.pubkey()).unwrap();
+
+    // Act
+    let mut total_deposited: u64 = 0;
+    let mut total_fee: u64 = 0;
+    for i in 0..3 {
+        let amount_to_deposit:u64 = (50_000_000 + i * 10_000_000).try_into().unwrap(); //0.05 + i * 0.01 sol
+        let deposit_inx = ctx
+        .program()
+        .accounts(accounts::PublicPoolDeposit {
+            depositor: depositor.pubkey(),
+            public_pool: pool_pda,
+            public_pool_vault: get_public_pool_vault_pda(&pool_pda),
+            system_program: anchor_lang::system_program::ID,
+        })
+        .args(args::PublicPoolDeposit {
+            amount: amount_to_deposit
+        })
+        .instruction()
+        .unwrap();
+
+        let result = ctx.execute_instruction(deposit_inx, &[&depositor]).unwrap();
+
+        // Assert
+        result.assert_success();
+        total_deposited += amount_to_deposit;
+        
+        let fee = result.inner().fee;
+        total_fee += fee;
+    }
+    
+    // Assert
+    let pool: PublicPool = ctx.get_account(&pool_pda).unwrap();
+    assert_eq!(pool.total_deposits, total_deposited);
+
+    let depositor_balance_after = ctx.svm.get_balance(&depositor.pubkey()).unwrap();
+    
+    assert_eq!(depositor_balance_before, depositor_balance_after + total_deposited + total_fee);
+}
