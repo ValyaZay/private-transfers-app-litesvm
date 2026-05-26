@@ -18,27 +18,27 @@ pub mod private_transfers_app {
 
 use super::*;
 
-    pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
-        let pool = &mut ctx.accounts.pool;
-        pool.set_inner(Pool {
+    pub fn public_pool_initialize(ctx: Context<PublicPoolInitialize>) -> Result<()> {
+        let public_pool = &mut ctx.accounts.public_pool;
+        public_pool.set_inner(PublicPool {
             authority: ctx.accounts.authority.key(),
             total_deposits: 0,
         });
 
-        msg!("Pool initialized");
+        msg!("Public Pool initialized");
 
         Ok(())
     }
 
-    pub fn deposit(ctx: Context<Deposit>, amount: u64,) -> Result<()> {
-        let pool = &mut ctx.accounts.pool;
+    pub fn public_pool_deposit(ctx: Context<PublicPoolDeposit>, amount: u64,) -> Result<()> {
+        let public_pool = &mut ctx.accounts.public_pool;
         require!(amount >= MIN_DEPOSIT_AMOUNT, PrivateTransfersError::DepositTooSmall);
 
         let cpi_context = CpiContext::new(
             ctx.accounts.system_program.key(),
             system_program::Transfer {
                 from:ctx.accounts.depositor.to_account_info(),
-                to: ctx.accounts.pool_vault.to_account_info(),
+                to: ctx.accounts.public_pool_vault.to_account_info(),
             },
         );
         system_program::transfer(cpi_context, amount)?;
@@ -49,24 +49,24 @@ use super::*;
             timestamp: Clock::get()?.unix_timestamp,
         });
 
-        pool.total_deposits += amount;
+        public_pool.total_deposits += amount;
 
         msg!("Public deposit: {} lamports from {}", amount, ctx.accounts.depositor.key());
 
         Ok(())
     }
 
-    pub fn withdraw(ctx: Context<Withdraw>, recipient: Pubkey, amount: u64,) -> Result<()> {
+    pub fn public_pool_withdraw(ctx: Context<PublicPoolWithdraw>, recipient: Pubkey, amount: u64,) -> Result<()> {
         require!(ctx.accounts.recipient.key() == recipient, PrivateTransfersError::RecipientMismatch);
-        require!(ctx.accounts.pool_vault.lamports() >= amount, PrivateTransfersError::InsufficientVaultBalance);
+        require!(ctx.accounts.public_pool_vault.lamports() >= amount, PrivateTransfersError::InsufficientVaultBalance);
 
-        let pool_key = ctx.accounts.pool_vault.key();
-        let signer_seeds: &[&[&[u8]]] = &[&[b"vault", pool_key.as_ref(), &[ctx.bumps.pool_vault]]];
+        let public_pool_key = ctx.accounts.public_pool.key();
+        let signer_seeds: &[&[&[u8]]] = &[&[SEEDS_PUBLIC_POOL_VAULT, public_pool_key.as_ref(), &[ctx.bumps.public_pool_vault]]];
 
         let cpi_context = CpiContext::new_with_signer(
             ctx.accounts.system_program.key(),
             system_program::Transfer {
-                from: ctx.accounts.pool_vault.to_account_info(),
+                from: ctx.accounts.public_pool_vault.to_account_info(),
                 to: ctx.accounts.recipient.to_account_info(),
             }, 
             signer_seeds);
@@ -86,58 +86,58 @@ use super::*;
 }
 
 #[derive(Accounts)]
-pub struct Initialize<'info>{
+pub struct PublicPoolInitialize<'info>{
     #[account(mut)]
     pub authority: Signer<'info>,
 
     #[account(
         init,
         payer = authority,
-        space = Pool::DISCRIMINATOR.len() + Pool::INIT_SPACE,
-        seeds = [b"pool"],
+        space = PublicPool::DISCRIMINATOR.len() + PublicPool::INIT_SPACE,
+        seeds = [SEEDS_PUBLIC_POOL],
         bump,
     )]
-    pub pool: Account<'info, Pool>,
+    pub public_pool: Account<'info, PublicPool>,
 
     pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
-pub struct Deposit<'info> {
+pub struct PublicPoolDeposit<'info> {
     #[account(mut)]
     pub depositor: Signer<'info>,
 
     #[account(
         mut,
-        seeds = [b"pool"],
+        seeds = [SEEDS_PUBLIC_POOL],
         bump,
     )]
-    pub pool: Account<'info, Pool>,
+    pub public_pool: Account<'info, PublicPool>,
 
     #[account(
         mut,
-        seeds = [b"vault", pool.key().as_ref()], 
+        seeds = [SEEDS_PUBLIC_POOL_VAULT, public_pool.key().as_ref()], 
         bump
     )]
-    pub pool_vault: SystemAccount<'info>,
+    pub public_pool_vault: SystemAccount<'info>,
 
     pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
-pub struct Withdraw<'info> {
+pub struct PublicPoolWithdraw<'info> {
     #[account(
-        seeds = [b"pool",],
+        seeds = [SEEDS_PUBLIC_POOL],
         bump,
     )]
-    pub pool: Account<'info, Pool>,
+    pub public_pool: Account<'info, PublicPool>,
 
     #[account(
         mut,
-        seeds = [b"vault", pool.key().as_ref()], 
+        seeds = [SEEDS_PUBLIC_POOL_VAULT, public_pool.key().as_ref()], 
         bump
     )]
-    pub pool_vault: SystemAccount<'info>,
+    pub public_pool_vault: SystemAccount<'info>,
 
     /// CHECK: Validated in instruction logic
     #[account(mut)]

@@ -8,16 +8,16 @@
   },
   "instructions": [
     {
-      "name": "deposit",
+      "name": "public_pool_deposit",
       "discriminator": [
-        242,
-        35,
-        198,
-        137,
-        82,
-        225,
-        242,
-        182
+        67,
+        210,
+        61,
+        23,
+        195,
+        205,
+        148,
+        6
       ],
       "accounts": [
         {
@@ -26,13 +26,20 @@
           "signer": true
         },
         {
-          "name": "pool",
+          "name": "public_pool",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
+                  112,
+                  117,
+                  98,
+                  108,
+                  105,
+                  99,
+                  95,
                   112,
                   111,
                   111,
@@ -43,13 +50,25 @@
           }
         },
         {
-          "name": "pool_vault",
+          "name": "public_pool_vault",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
+                  112,
+                  117,
+                  98,
+                  108,
+                  105,
+                  99,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
                   118,
                   97,
                   117,
@@ -59,7 +78,7 @@
               },
               {
                 "kind": "account",
-                "path": "pool"
+                "path": "public_pool"
               }
             ]
           }
@@ -77,16 +96,16 @@
       ]
     },
     {
-      "name": "initialize",
+      "name": "public_pool_initialize",
       "discriminator": [
-        175,
-        175,
-        109,
-        31,
-        13,
-        152,
-        155,
-        237
+        0,
+        88,
+        162,
+        147,
+        190,
+        65,
+        23,
+        17
       ],
       "accounts": [
         {
@@ -95,13 +114,20 @@
           "signer": true
         },
         {
-          "name": "pool",
+          "name": "public_pool",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
+                  112,
+                  117,
+                  98,
+                  108,
+                  105,
+                  99,
+                  95,
                   112,
                   111,
                   111,
@@ -119,25 +145,32 @@
       "args": []
     },
     {
-      "name": "withdraw",
+      "name": "public_pool_withdraw",
       "discriminator": [
-        183,
-        18,
-        70,
-        156,
-        148,
-        109,
-        161,
-        34
+        43,
+        159,
+        100,
+        202,
+        78,
+        190,
+        69,
+        124
       ],
       "accounts": [
         {
-          "name": "pool",
+          "name": "public_pool",
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
+                  112,
+                  117,
+                  98,
+                  108,
+                  105,
+                  99,
+                  95,
                   112,
                   111,
                   111,
@@ -148,13 +181,25 @@
           }
         },
         {
-          "name": "pool_vault",
+          "name": "public_pool_vault",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
+                  112,
+                  117,
+                  98,
+                  108,
+                  105,
+                  99,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
                   118,
                   97,
                   117,
@@ -164,7 +209,7 @@
               },
               {
                 "kind": "account",
-                "path": "pool"
+                "path": "public_pool"
               }
             ]
           }
@@ -192,7 +237,7 @@
   ],
   "accounts": [
     {
-      "name": "Pool",
+      "name": "PublicPool",
       "discriminator": [
         1
       ]
@@ -265,7 +310,7 @@
       }
     },
     {
-      "name": "Pool",
+      "name": "PublicPool",
       "type": {
         "kind": "struct",
         "fields": [
