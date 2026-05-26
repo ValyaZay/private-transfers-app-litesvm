@@ -1,0 +1,1 @@
+pub const MIN_DEPOSIT_AMOUNT: u64 = 1_000_000; //0.001 SOL
